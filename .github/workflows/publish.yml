@@ -37,7 +37,7 @@ env:
   INRUN_VERSION: v0.2.0
   # An intentd/inrun commit to build Inrun from instead, for patterns that need
   # an Inrun not released yet. Cleared once that Inrun is released.
-  INRUN_REF: 97f2ff4d3eb3cfd6d37c030ad675fe782b453490
+  INRUN_REF: ''
   CLUSTER: registry-e2e
   RUNTIME_IMAGE: registry-e2e/runtime
   GATEWAY_IMAGE: registry-e2e/gateway
