@@ -2,7 +2,7 @@ apiVersion: inrun.dev/v1
 kind: Module
 metadata:
   name: mysql
-  version: v0.1.0
+  version: v0.2.0
   description: >
     MySQL StatefulSet with persistent storage, headless Service for pod DNS,
     client Service, and phpMyAdmin management UI.
@@ -18,6 +18,14 @@ metadata:
     - headless-service
 
 inputs:
+  - name: name
+    required: true
+    description: Resource name prefix. Pass the runtime expression for metadata.name from the Blueprint's with block.
+
+  - name: namespace
+    required: true
+    description: Target namespace. Pass the runtime expression for metadata.namespace from the Blueprint's with block.
+
   - name: image
     description: MySQL image
     default: "mysql:latest"
@@ -56,10 +64,10 @@ inputs:
 
 resources:
   statefulSets:
-    - name: "{{ .metadata.name }}-mysql"
+    - name: "{{ .inputs.name }}-mysql"
       image: "{{ .inputs.image }}"
       replicas: "{{ .inputs.replicas }}"
-      serviceName: "{{ .metadata.name }}-mysql-headless"
+      serviceName: "{{ .inputs.name }}-mysql-headless"
       port: 3306
       resources:
         preset: "{{ .inputs.resourcePreset }}"
@@ -87,16 +95,16 @@ resources:
           value: "yes"
 
   services:
-    - name: "{{ .metadata.name }}-mysql-headless"
+    - name: "{{ .inputs.name }}-mysql-headless"
       headless: true
       port: 3306
       targetPort: 3306
 
-    - name: "{{ .metadata.name }}-mysql"
+    - name: "{{ .inputs.name }}-mysql"
       port: 3306
       targetPort: 3306
 
-    - name: "{{ .metadata.name }}-phpmyadmin-svc"
+    - name: "{{ .inputs.name }}-phpmyadmin-svc"
       port: 80
       targetPort: 80
       type: LoadBalancer
@@ -105,11 +113,11 @@ resources:
           equals: "true"
 
   deployments:
-    - name: "{{ .metadata.name }}-phpmyadmin"
+    - name: "{{ .inputs.name }}-phpmyadmin"
       image: "{{ .inputs.phpMyAdminImage }}"
       env:
         - name: PMA_HOST
-          value: "{{ .metadata.name }}-mysql"
+          value: "{{ .inputs.name }}-mysql"
         - name: PMA_PORT
           value: "3306"
       port: 80
@@ -133,6 +141,6 @@ status:
     - path: mysqlReady
       value: "{{ allReplicasReady .children.statefulset }}"
     - path: connectionString
-      value: "mysql://{{ .inputs.username }}@{{ .metadata.name }}-mysql.{{ .metadata.namespace }}.svc.cluster.local:3306/{{ .inputs.database }}"
+      value: "mysql://{{ .inputs.username }}@{{ .inputs.name }}-mysql.{{ .inputs.namespace }}.svc.cluster.local:3306/{{ .inputs.database }}"
     - path: phpMyAdminUrl
-      value: "http://{{ .metadata.name }}-phpmyadmin-svc.{{ .metadata.namespace }}.svc.cluster.local"
+      value: "http://{{ .inputs.name }}-phpmyadmin-svc.{{ .inputs.namespace }}.svc.cluster.local"

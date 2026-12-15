@@ -1,0 +1,166 @@
+# .github/workflows/publish.yml
+# Every pull request is checked: Modules validated, Blueprints validated and
+# simulated against the Modules in the checkout. A push to main publishes what
+# is not on the registry yet (bump metadata.version to release a pattern), and
+# republishes each deprecated/<version>/<name>/ the push changed. Each Blueprint
+# push runs its simulate and e2e gates; e2e runs in one kind cluster.
+name: Publish
+
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+  workflow_dispatch:
+    inputs:
+      inrun-ref:
+        description: 'Build Inrun from this intentd/inrun ref instead of INRUN_REF or INRUN_VERSION'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A publish half done is never cancelled; a superseded check is.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # The Inrun release that checks and publishes the patterns.
+  INRUN_VERSION: v0.2.0
+  # An intentd/inrun commit to build Inrun from instead, for patterns that need
+  # an Inrun not released yet. Cleared once that Inrun is released.
+  INRUN_REF: 97f2ff4d3eb3cfd6d37c030ad675fe782b453490
+  CLUSTER: registry-e2e
+  RUNTIME_IMAGE: registry-e2e/runtime
+  GATEWAY_IMAGE: registry-e2e/gateway
+  TAG: ${{ github.sha }}
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Inrun ref
+        id: inrun
+        run: echo "ref=${{ inputs.inrun-ref || env.INRUN_REF }}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Inrun
+        if: steps.inrun.outputs.ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: intentd/inrun
+          ref: ${{ steps.inrun.outputs.ref }}
+          path: inrun
+
+      - name: Set up Go
+        if: steps.inrun.outputs.ref != ''
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: inrun/go.mod
+          cache-dependency-path: inrun/go.sum
+
+      - name: Install Inrun
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          if [ -n "${{ steps.inrun.outputs.ref }}" ]; then
+            (cd inrun && go build -o "$RUNNER_TEMP/bin/inrun" ./cmd/inrun)
+          else
+            base="https://github.com/intentd/inrun/releases/download/$INRUN_VERSION"
+            cd "$RUNNER_TEMP"
+            curl -sSfLO "$base/inrun_linux_amd64.tar.gz" -O "$base/checksums.txt"
+            grep ' inrun_linux_amd64.tar.gz$' checksums.txt | sha256sum -c -
+            tar -xzf inrun_linux_amd64.tar.gz -C bin inrun
+          fi
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Check
+        run: make check INRUN=inrun
+
+  publish:
+    name: Publish
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the deprecated/ diff reads the pushed range
+
+      - name: Inrun ref
+        id: inrun
+        run: echo "ref=${{ inputs.inrun-ref || env.INRUN_REF }}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Inrun
+        if: steps.inrun.outputs.ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: intentd/inrun
+          ref: ${{ steps.inrun.outputs.ref }}
+          path: inrun
+
+      - name: Set up Go
+        if: steps.inrun.outputs.ref != ''
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: inrun/go.mod
+          cache-dependency-path: inrun/go.sum
+
+      - name: Install Inrun
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          if [ -n "${{ steps.inrun.outputs.ref }}" ]; then
+            (cd inrun && go build -o "$RUNNER_TEMP/bin/inrun" ./cmd/inrun)
+          else
+            base="https://github.com/intentd/inrun/releases/download/$INRUN_VERSION"
+            cd "$RUNNER_TEMP"
+            curl -sSfLO "$base/inrun_linux_amd64.tar.gz" -O "$base/checksums.txt"
+            grep ' inrun_linux_amd64.tar.gz$' checksums.txt | sha256sum -c -
+            tar -xzf inrun_linux_amd64.tar.gz -C bin inrun
+          fi
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # The e2e gates share one cluster. Built from source, Inrun's runtime and
+      # gateway images are built too and loaded into it, as Inrun's e2e does.
+      - name: Create the kind cluster
+        run: kind create cluster --name "$CLUSTER" --wait 120s
+
+      - name: Build and load the Inrun images
+        if: steps.inrun.outputs.ref != ''
+        run: |
+          make -C inrun docker INRUN_IMAGE="$RUNTIME_IMAGE:$TAG"
+          make -C inrun docker-gateway INRUN_GATEWAY_IMAGE="$GATEWAY_IMAGE:$TAG"
+          kind load docker-image "$RUNTIME_IMAGE:$TAG" "$GATEWAY_IMAGE:$TAG" --name "$CLUSTER"
+
+      - name: Publish
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          flags="--use-current"
+          if [ -n "${{ steps.inrun.outputs.ref }}" ]; then
+            flags="$flags --chart $GITHUB_WORKSPACE/inrun/charts/inrun"
+            flags="$flags --set runtime.image.repository=$RUNTIME_IMAGE --set runtime.image.tag=$TAG"
+            flags="$flags --set gateway.image.repository=$GATEWAY_IMAGE --set gateway.image.tag=$TAG"
+          fi
+          make publish INRUN=inrun PUSH_FLAGS="$flags"

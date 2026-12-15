@@ -1,0 +1,68 @@
+apiVersion: inrun.dev/v1
+kind: E2E
+metadata:
+  name: redis-e2e
+  description: End-to-end test for the redis Blueprint
+spec:
+  cluster:
+    name: inrun-e2e-redis
+    provider: kind
+    reuse: false
+  blueprint: ../blueprint.yaml
+  schema: ../manifests/crd.yaml
+  object: ../manifests/cr.yaml
+  expect:
+    - name: "CR created"
+      after: object-applied
+      timeout: 30s
+      resources:
+        - kind: Redis
+          name: my-redis
+          namespace: default
+
+    - name: "StatefulSet running with correct replicas"
+      after: object-applied
+      timeout: 300s
+      resources:
+        - kind: StatefulSet
+          name: my-redis-redis
+          namespace: default
+          ready: true
+      kubectl:
+        get:
+          - kind: StatefulSet
+            name: my-redis-redis
+            namespace: default
+            field: .spec.replicas
+            equals: "1"
+          - kind: StatefulSet
+            name: my-redis-redis
+            namespace: default
+            field: .spec.volumeClaimTemplates[0].spec.resources.requests.storage
+            equals: 5Gi
+
+    - name: "Service exists"
+      after: object-applied
+      timeout: 60s
+      resources:
+        - kind: Service
+          name: my-redis-redis
+          namespace: default
+
+    - name: "CR deleted"
+      after: object-deleted
+      timeout: 60s
+      resources:
+        - kind: Redis
+          name: my-redis
+          namespace: default
+          count: 0
+
+    - name: "StatefulSet removed"
+      after: object-deleted
+      timeout: 90s
+      resources:
+        - kind: StatefulSet
+          name: my-redis-redis
+          namespace: default
+          count: 0

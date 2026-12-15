@@ -16,6 +16,8 @@ Deploys RabbitMQ with persistent storage, stable pod DNS, AMQP service, and the 
 
 | Name | Default | Description |
 |---|---|---|
+| `name` | *required* | Resource name prefix. |
+| `namespace` | *required* | Target namespace. |
 | `image` | `rabbitmq:management` | RabbitMQ image (management tag includes web UI) |
 | `replicas` | `1` | Number of replicas |
 | `resourcePreset` | `small` | CPU/memory preset |
@@ -48,8 +50,10 @@ The readiness probe uses the management API health endpoint, which confirms both
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/rabbitmq:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/rabbitmq:v0.2.0
         with:
+          name: "{{ .metadata.name }}"
+          namespace: "{{ .metadata.namespace }}"
           volumeSize: "{{ .spec.storageSize | default \"5Gi\" }}"
           storageClass: "{{ .spec.storageClass | default \"standard\" }}"
           resourcePreset: "{{ .spec.resourcePreset | default \"small\" }}"

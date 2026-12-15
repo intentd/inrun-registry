@@ -17,6 +17,8 @@ Deploys a Redis instance with optional persistent storage, stable pod DNS, and a
 
 | Name | Default | Description |
 |---|---|---|
+| `name` | *required* | Resource name prefix. |
+| `namespace` | *required* | Target namespace. |
 | `image` | `redis:latest` | Redis container image |
 | `replicas` | `1` | Number of replicas |
 | `resourcePreset` | `burst` | CPU/memory preset (burst suits cache workloads) |
@@ -48,8 +50,10 @@ Deploys a Redis instance with optional persistent storage, stable pod DNS, and a
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/redis:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/redis:v0.2.0
         with:
+          name: "{{ .metadata.name }}"
+          namespace: "{{ .metadata.namespace }}"
           volumeSize: "{{ .spec.cacheSize | default \"5Gi\" }}"
           storageClass: "{{ .spec.storageClass | default \"standard\" }}"
           resourcePreset: "{{ .spec.resourcePreset | default \"burst\" }}"

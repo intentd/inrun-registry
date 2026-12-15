@@ -2,7 +2,7 @@ apiVersion: inrun.dev/v1
 kind: Module
 metadata:
   name: redis
-  version: v0.1.0
+  version: v0.2.0
   description: >
     Redis StatefulSet with optional persistent storage, headless Service for pod DNS,
     client Service, and Redis Commander management UI. Works with redis:6 through redis:7.
@@ -18,6 +18,14 @@ metadata:
     - headless-service
 
 inputs:
+  - name: name
+    required: true
+    description: Resource name prefix. Pass the runtime expression for metadata.name from the Blueprint's with block.
+
+  - name: namespace
+    required: true
+    description: Target namespace. Pass the runtime expression for metadata.namespace from the Blueprint's with block.
+
   - name: image
     description: Redis image (e.g. redis:7.2-alpine)
     default: "redis:latest"
@@ -48,10 +56,10 @@ inputs:
 
 resources:
   statefulSets:
-    - name: "{{ .metadata.name }}-redis"
+    - name: "{{ .inputs.name }}-redis"
       image: "{{ .inputs.image }}"
       replicas: "{{ .inputs.replicas }}"
-      serviceName: "{{ .metadata.name }}-redis-headless"
+      serviceName: "{{ .inputs.name }}-redis-headless"
       port: 6379
       resources:
         preset: "{{ .inputs.resourcePreset }}"
@@ -72,16 +80,16 @@ resources:
           mountPath: /data
 
   services:
-    - name: "{{ .metadata.name }}-redis-headless"
+    - name: "{{ .inputs.name }}-redis-headless"
       headless: true
       port: 6379
       targetPort: 6379
 
-    - name: "{{ .metadata.name }}-redis"
+    - name: "{{ .inputs.name }}-redis"
       port: 6379
       targetPort: 6379
 
-    - name: "{{ .metadata.name }}-commander-svc"
+    - name: "{{ .inputs.name }}-commander-svc"
       port: 8081
       targetPort: 8081
       type: LoadBalancer
@@ -90,11 +98,11 @@ resources:
           equals: "true"
 
   deployments:
-    - name: "{{ .metadata.name }}-commander"
+    - name: "{{ .inputs.name }}-commander"
       image: "{{ .inputs.commanderImage }}"
       env:
         - name: REDIS_HOSTS
-          value: "{{ .metadata.name }}-redis:6379"
+          value: "{{ .inputs.name }}-redis:6379"
       port: 8081
       resources:
         preset: "{{ .inputs.resourcePreset }}"
@@ -116,6 +124,6 @@ status:
     - path: redisReady
       value: "{{ allReplicasReady .children.statefulset }}"
     - path: connectionString
-      value: "redis://{{ .metadata.name }}-redis.{{ .metadata.namespace }}.svc.cluster.local:6379"
+      value: "redis://{{ .inputs.name }}-redis.{{ .inputs.namespace }}.svc.cluster.local:6379"
     - path: commanderUrl
-      value: "http://{{ .metadata.name }}-commander-svc.{{ .metadata.namespace }}.svc.cluster.local:8081"
+      value: "http://{{ .inputs.name }}-commander-svc.{{ .inputs.namespace }}.svc.cluster.local:8081"

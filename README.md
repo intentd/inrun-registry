@@ -18,8 +18,8 @@ Versioned [Inrun](https://github.com/intentd/inrun) patterns, published to
 ```bash
 brew install intentd/tap/inrun    # or: curl -sSL https://get.inrun.dev | bash
 
-inrun inspect postgres:v0.1.0     # version, description and test results
-inrun postgres:v0.1.0             # run it
+inrun inspect postgres:v0.2.0     # version, description and test results
+inrun postgres:v0.2.0             # run it
 ```
 
 Import a Module into your own Blueprint:
@@ -28,7 +28,7 @@ Import a Module into your own Blueprint:
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/postgres:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/postgres:v0.2.0
         with:
           volumeSize: "20Gi"
 ```

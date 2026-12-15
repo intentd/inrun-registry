@@ -1,0 +1,68 @@
+apiVersion: inrun.dev/v1
+kind: E2E
+metadata:
+  name: mysql-e2e
+  description: End-to-end test for the mysql Blueprint
+spec:
+  cluster:
+    name: inrun-e2e-mysql
+    provider: kind
+    reuse: false
+  blueprint: ../blueprint.yaml
+  schema: ../manifests/crd.yaml
+  object: ../manifests/cr.yaml
+  expect:
+    - name: "CR created"
+      after: object-applied
+      timeout: 30s
+      resources:
+        - kind: MySQL
+          name: my-mysql
+          namespace: default
+
+    - name: "StatefulSet running with correct replicas"
+      after: object-applied
+      timeout: 300s
+      resources:
+        - kind: StatefulSet
+          name: my-mysql-mysql
+          namespace: default
+          ready: true
+      kubectl:
+        get:
+          - kind: StatefulSet
+            name: my-mysql-mysql
+            namespace: default
+            field: .spec.replicas
+            equals: "1"
+          - kind: StatefulSet
+            name: my-mysql-mysql
+            namespace: default
+            field: .spec.volumeClaimTemplates[0].spec.resources.requests.storage
+            equals: 10Gi
+
+    - name: "Service exists"
+      after: object-applied
+      timeout: 60s
+      resources:
+        - kind: Service
+          name: my-mysql-mysql
+          namespace: default
+
+    - name: "CR deleted"
+      after: object-deleted
+      timeout: 60s
+      resources:
+        - kind: MySQL
+          name: my-mysql
+          namespace: default
+          count: 0
+
+    - name: "StatefulSet removed"
+      after: object-deleted
+      timeout: 90s
+      resources:
+        - kind: StatefulSet
+          name: my-mysql-mysql
+          namespace: default
+          count: 0

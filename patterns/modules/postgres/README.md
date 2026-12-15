@@ -17,6 +17,8 @@ Deploys a production-ready PostgreSQL instance with persistent storage, DNS-stab
 
 | Name | Default | Description |
 |---|---|---|
+| `name` | *required* | Resource name prefix. |
+| `namespace` | *required* | Target namespace. |
 | `image` | `postgres:latest` | PostgreSQL container image |
 | `replicas` | `1` | Number of replicas |
 | `resourcePreset` | `burst` | CPU/memory preset |
@@ -50,8 +52,10 @@ Deploys a production-ready PostgreSQL instance with persistent storage, DNS-stab
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/postgres:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/postgres:v0.2.0
         with:
+          name: "{{ .metadata.name }}"
+          namespace: "{{ .metadata.namespace }}"
           database: "{{ .spec.dbName | default \"app\" }}"
           volumeSize: "{{ .spec.storageSize | default \"10Gi\" }}"
           storageClass: "{{ .spec.storageClass | default \"standard\" }}"

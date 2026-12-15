@@ -1,0 +1,28 @@
+apiVersion: inrun.dev/v1
+kind: Simulate
+metadata:
+  name: kafka-sim
+  description: Verify Kafka headless Service, Service, and StatefulSet created in cycle 1
+
+spec:
+  blueprint: ../blueprint.yaml
+  object: ../manifests/cr.yaml
+  schema: ../manifests/crd.yaml
+  cycles: 5
+
+  expect:
+    steady: true
+    noErrors: true
+    ops:
+      - cycle: 1
+        verb: apply
+        resource: services
+        name: my-kafka-kafka-headless
+      - cycle: 1
+        verb: apply
+        resource: services
+        name: my-kafka-kafka
+      - cycle: 1
+        verb: apply
+        resource: statefulsets
+        name: my-kafka-kafka
