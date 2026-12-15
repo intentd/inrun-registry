@@ -2,7 +2,7 @@ apiVersion: inrun.dev/v1
 kind: Module
 metadata:
   name: kafka
-  version: v0.1.0
+  version: v0.2.0
   description: >
     Apache Kafka StatefulSet in KRaft mode (no Zookeeper), persistent storage,
     headless Service for broker DNS, external Service, and Kafka UI management console.
@@ -19,6 +19,14 @@ metadata:
     - ui
 
 inputs:
+  - name: name
+    required: true
+    description: Resource name prefix. Pass the runtime expression for metadata.name from the Blueprint's with block.
+
+  - name: namespace
+    required: true
+    description: Target namespace. Pass the runtime expression for metadata.namespace from the Blueprint's with block.
+
   - name: image
     description: Apache Kafka image (KRaft-capable)
     default: "apache/kafka:latest"
@@ -49,10 +57,10 @@ inputs:
 
 resources:
   statefulSets:
-    - name: "{{ .metadata.name }}-kafka"
+    - name: "{{ .inputs.name }}-kafka"
       image: "{{ .inputs.image }}"
       replicas: "{{ .inputs.replicas }}"
-      serviceName: "{{ .metadata.name }}-kafka-headless"
+      serviceName: "{{ .inputs.name }}-kafka-headless"
       port: 9092
       resources:
         preset: "{{ .inputs.resourcePreset }}"
@@ -80,9 +88,9 @@ resources:
         - name: KAFKA_LISTENERS
           value: "PLAINTEXT://:9092,CONTROLLER://:9093"
         - name: KAFKA_ADVERTISED_LISTENERS
-          value: "PLAINTEXT://{{ .metadata.name }}-kafka-0.{{ .metadata.name }}-kafka-headless.{{ .metadata.namespace }}.svc.cluster.local:9092"
+          value: "PLAINTEXT://{{ .inputs.name }}-kafka-0.{{ .inputs.name }}-kafka-headless.{{ .inputs.namespace }}.svc.cluster.local:9092"
         - name: KAFKA_CONTROLLER_QUORUM_VOTERS
-          value: "1@{{ .metadata.name }}-kafka-0.{{ .metadata.name }}-kafka-headless.{{ .metadata.namespace }}.svc.cluster.local:9093"
+          value: "1@{{ .inputs.name }}-kafka-0.{{ .inputs.name }}-kafka-headless.{{ .inputs.namespace }}.svc.cluster.local:9093"
         - name: KAFKA_CONTROLLER_LISTENER_NAMES
           value: "CONTROLLER"
         - name: KAFKA_INTER_BROKER_LISTENER_NAME
@@ -93,18 +101,18 @@ resources:
           value: "/var/lib/kafka/data"
 
   services:
-    - name: "{{ .metadata.name }}-kafka-headless"
+    - name: "{{ .inputs.name }}-kafka-headless"
       headless: true
       port: 9092
       targetPort: 9092
       reconcile: true
 
-    - name: "{{ .metadata.name }}-kafka"
+    - name: "{{ .inputs.name }}-kafka"
       port: 9092
       targetPort: 9092
       reconcile: true
 
-    - name: "{{ .metadata.name }}-kafka-ui-svc"
+    - name: "{{ .inputs.name }}-kafka-ui-svc"
       port: 8080
       targetPort: 8080
       type: LoadBalancer
@@ -114,13 +122,13 @@ resources:
           equals: "true"
 
   deployments:
-    - name: "{{ .metadata.name }}-kafka-ui"
+    - name: "{{ .inputs.name }}-kafka-ui"
       image: "{{ .inputs.kafkaUiImage }}"
       env:
         - name: KAFKA_CLUSTERS_0_NAME
-          value: "{{ .metadata.name }}"
+          value: "{{ .inputs.name }}"
         - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
-          value: "{{ .metadata.name }}-kafka.{{ .metadata.namespace }}.svc.cluster.local:9092"
+          value: "{{ .inputs.name }}-kafka.{{ .inputs.namespace }}.svc.cluster.local:9092"
       port: 8080
       resources:
         preset: "{{ .inputs.resourcePreset }}"
@@ -143,6 +151,6 @@ status:
     - path: kafkaReady
       value: "{{ allReplicasReady .children.statefulset }}"
     - path: bootstrapServers
-      value: "{{ .metadata.name }}-kafka.{{ .metadata.namespace }}.svc.cluster.local:9092"
+      value: "{{ .inputs.name }}-kafka.{{ .inputs.namespace }}.svc.cluster.local:9092"
     - path: kafkaUiUrl
-      value: "http://{{ .metadata.name }}-kafka-ui-svc.{{ .metadata.namespace }}.svc.cluster.local:8080"
+      value: "http://{{ .inputs.name }}-kafka-ui-svc.{{ .inputs.namespace }}.svc.cluster.local:8080"

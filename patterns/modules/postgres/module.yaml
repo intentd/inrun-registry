@@ -2,7 +2,7 @@ apiVersion: inrun.dev/v1
 kind: Module
 metadata:
   name: postgres
-  version: v0.1.0
+  version: v0.2.0
   description: >
     PostgreSQL StatefulSet with persistent storage, headless Service for pod DNS,
     client Service, and pgAdmin management UI.
@@ -19,6 +19,14 @@ metadata:
     - headless-service
 
 inputs:
+  - name: name
+    required: true
+    description: Resource name prefix. Pass the runtime expression for metadata.name from the Blueprint's with block.
+
+  - name: namespace
+    required: true
+    description: Target namespace. Pass the runtime expression for metadata.namespace from the Blueprint's with block.
+
   - name: image
     description: PostgreSQL image
     default: "postgres:latest"
@@ -64,7 +72,7 @@ resources:
   # Created just once, not reconciled
   onCreate:
     secrets:
-      - name: "{{ .metadata.name }}-creds"
+      - name: "{{ .inputs.name }}-creds"
         once: true
         rotateAfter: "{{ .inputs.passwordRotation }}"
         data:
@@ -72,10 +80,10 @@ resources:
 
   # The rest added to onReconcile by default
   statefulSets:
-    - name: "{{ .metadata.name }}-postgres"
+    - name: "{{ .inputs.name }}-postgres"
       image: "{{ .inputs.image }}"
       replicas: "{{ .inputs.replicas }}"
-      serviceName: "{{ .metadata.name }}-postgres-headless"
+      serviceName: "{{ .inputs.name }}-postgres-headless"
       port: 5432
       resources:
         preset: "{{ .inputs.resourcePreset }}"
@@ -102,20 +110,20 @@ resources:
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: "{{ .metadata.name }}-creds"
+              name: "{{ .inputs.name }}-creds"
               key: password
 
   services:
-    - name: "{{ .metadata.name }}-postgres-headless"
+    - name: "{{ .inputs.name }}-postgres-headless"
       headless: true
       port: 5432
       targetPort: 5432
 
-    - name: "{{ .metadata.name }}-postgres"
+    - name: "{{ .inputs.name }}-postgres"
       port: 5432
       targetPort: 5432
 
-    - name: "{{ .metadata.name }}-pgadmin-svc"
+    - name: "{{ .inputs.name }}-pgadmin-svc"
       port: 80
       targetPort: 80
       type: LoadBalancer
@@ -124,7 +132,7 @@ resources:
           equals: "true"
 
   deployments:
-    - name: "{{ .metadata.name }}-pgadmin"
+    - name: "{{ .inputs.name }}-pgadmin"
       image: "{{ .inputs.pgAdminImage }}"
       env:
         - name: PGADMIN_DEFAULT_EMAIL
@@ -152,8 +160,8 @@ status:
     - path: postgresReady
       value: "{{ allReplicasReady .children.statefulset }}"
     - path: connectionSecret
-      value: "{{ .metadata.name }}-creds"
+      value: "{{ .inputs.name }}-creds"
     - path: connectionString
-      value: "postgresql://{{ .inputs.username }}@{{ .metadata.name }}-postgres.{{ .metadata.namespace }}.svc.cluster.local:5432/{{ .inputs.database }}"
+      value: "postgresql://{{ .inputs.username }}@{{ .inputs.name }}-postgres.{{ .inputs.namespace }}.svc.cluster.local:5432/{{ .inputs.database }}"
     - path: pgAdminUrl
-      value: "http://{{ .metadata.name }}-pgadmin-svc.{{ .metadata.namespace }}.svc.cluster.local"
+      value: "http://{{ .inputs.name }}-pgadmin-svc.{{ .inputs.namespace }}.svc.cluster.local"

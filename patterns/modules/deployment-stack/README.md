@@ -1,6 +1,6 @@
 # Deployment Stack Module
 
-Full application deployment stack: ServiceAccount, Role, RoleBinding, Deployment, Service, HPA, PDB, and optional Ingress. All inputs are optional except `image`, `port`, `name`, and `namespace`. Ingress is only created when the CR `data.host` field is non-empty.
+Full application deployment stack: ServiceAccount, Role, RoleBinding, Deployment, Service, HPA, PDB, and optional Ingress. All inputs are optional except `image`, `port`, `name`, and `namespace`. Ingress is only created when the `host` input is non-empty.
 
 ## What Gets Created
 
@@ -55,7 +55,7 @@ Notes: the module uses TCP probes by default when no HTTP path is provided. Adju
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/deployment-stack:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/deployment-stack:v0.2.0
         with:
           name: "{{ .metadata.name }}"
           namespace: "{{ .metadata.namespace }}"
@@ -74,6 +74,6 @@ operatorBox:
 - Ingress is only created when `host` is provided. This avoids exposing services unintentionally in environments without a configured ingress controller.
 - HPA is configured with `targetCPUUtilizationPercentage: 70` by default. Tune `resourcePreset` and HPA settings for production workloads.
 - PodDisruptionBudget ensures at least one pod remains available during voluntary disruptions; adjust `minAvailable` for higher availability requirements.
-- The module reconciles resources only when the corresponding `when` conditions are satisfied (for example, many resources require `data.image` to exist). This makes the module safe to include in catalogs where inputs are populated at runtime.
+- The module reconciles resources only when the corresponding `when` conditions are satisfied (for example, the PDB requires the `image` input). This makes the module safe to include in catalogs where inputs are populated at runtime.
 - `resourcePreset` maps to an Inrun CPU/memory preset. Use `burst` for short-lived CPU spikes, `medium` for balanced workloads, and `memory-heavy` for memory-sensitive services.
 - Service is created as ClusterIP by default. If you need a different service type (NodePort, LoadBalancer), override the template or extend the module.

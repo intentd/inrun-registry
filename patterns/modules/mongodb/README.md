@@ -17,6 +17,8 @@ Deploys a production-ready MongoDB instance with persistent storage, stable pod 
 
 | Name | Default | Description |
 |---|---|---|
+| `name` | *required* | Resource name prefix. |
+| `namespace` | *required* | Target namespace. |
 | `image` | `mongo:latest` | MongoDB container image |
 | `replicas` | `1` | Number of replicas |
 | `resourcePreset` | `burst` | CPU/memory preset |
@@ -50,8 +52,10 @@ Deploys a production-ready MongoDB instance with persistent storage, stable pod 
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/mongodb:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/mongodb:v0.2.0
         with:
+          name: "{{ .metadata.name }}"
+          namespace: "{{ .metadata.namespace }}"
           database: "{{ .spec.dbName | default \"app\" }}"
           volumeSize: "{{ .spec.storageSize | default \"10Gi\" }}"
           storageClass: "{{ .spec.storageClass | default \"standard\" }}"

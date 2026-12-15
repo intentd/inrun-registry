@@ -17,6 +17,8 @@ Deploys Apache Kafka in KRaft mode (no Zookeeper) with persistent storage, stabl
 
 | Name | Default | Description |
 |---|---|---|
+| `name` | *required* | Resource name prefix. |
+| `namespace` | *required* | Target namespace. |
 | `image` | `apache/kafka:latest` | Kafka image (must support KRaft) |
 | `replicas` | `1` | Number of broker/controller replicas |
 | `resourcePreset` | `compute-heavy` | CPU/memory preset |
@@ -48,8 +50,10 @@ Deploys Apache Kafka in KRaft mode (no Zookeeper) with persistent storage, stabl
 operatorBox:
   reconcile:
     imports:
-      - module: oci://ghcr.io/intentd/registry/patterns/modules/kafka:v0.1.0
+      - module: oci://ghcr.io/intentd/registry/patterns/modules/kafka:v0.2.0
         with:
+          name: "{{ .metadata.name }}"
+          namespace: "{{ .metadata.namespace }}"
           volumeSize: "{{ .spec.storageSize | default \"20Gi\" }}"
           storageClass: "{{ .spec.storageClass | default \"standard\" }}"
           resourcePreset: "{{ .spec.resourcePreset | default \"compute-heavy\" }}"

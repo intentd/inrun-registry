@@ -1,0 +1,18 @@
+apiVersion: inrun.dev/v1
+kind: Stack
+metadata:
+  name: postgres-example
+  description: Example Stack showing how to consume the postgres pattern
+
+imports:
+  registry:
+    - url: ghcr.io/intentd/registry/patterns/blueprints/postgres:v0.2.0
+      oci: true
+
+spec:
+  kinds:
+    postgres:
+      operatorBox:
+        reconcile:
+          workers: 4
+          resync: 30s
